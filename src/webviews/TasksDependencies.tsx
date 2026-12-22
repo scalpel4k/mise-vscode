@@ -780,15 +780,8 @@ const TaskDepsGraph = () => {
 		const searchMatchSet = searchMatches ? new Set(searchMatches) : undefined;
 
 		const selectedSet = new Set(selectedTaskNames);
-		const neighbors = new Set<string>(selectedTaskNames);
-		for (const edge of visibleEdges) {
-			if (selectedSet.has(edge.from)) {
-				neighbors.add(edge.to);
-			}
-			if (selectedSet.has(edge.to)) {
-				neighbors.add(edge.from);
-			}
-		}
+		const branch =
+			getVisibleTaskNames(selectedTaskNames, visibleEdges) ?? new Set<string>();
 
 		const flowEdges: Edge[] = visibleEdges.map((edge) => ({
 			id: `${edge.kind}:${edge.from}->${edge.to}`,
@@ -798,12 +791,12 @@ const TaskDepsGraph = () => {
 			...edgeStyleForKind(edge),
 			className: highlightClassName(
 				selectedSet.size > 0,
-				selectedSet.has(edge.from) || selectedSet.has(edge.to),
+				branch.has(edge.from) && branch.has(edge.to),
 			),
 		}));
 		const taskNodes: Node[] = visibleTasks.map((task) => {
 			const dimmed =
-				(selectedSet.size > 0 && !neighbors.has(task.name)) ||
+				(selectedSet.size > 0 && !branch.has(task.name)) ||
 				(searchMatchSet && !searchMatchSet.has(task.name));
 			const classNames = [
 				dimmed ? "graph-node-dimmed" : "",
