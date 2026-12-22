@@ -16,6 +16,7 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@xyflow/react/dist/style.css";
+import { getBranch } from "./graphBranch";
 
 /** A request to bring a node into view (token distinguishes repeats) */
 export type NodeFocusRequest = { nodeId: string; token: number };
@@ -422,24 +423,11 @@ function useHoverHighlight(nodes: Node[], edges: Edge[]) {
 		if (!hoveredId || !nodes.some((n) => n.id === hoveredId)) {
 			return { nodes, edges, setHoveredId };
 		}
-		const neighbors = new Set([hoveredId]);
-		// walk transitive dependents (forward), then dependencies (backward)
-		for (const [from, to] of [
-			["source", "target"],
-			["target", "source"],
-		] as const) {
-			const queue = [hoveredId];
-			while (queue.length > 0) {
-				const current = queue.pop();
-				for (const edge of edges) {
-					const next = edge[from] === current ? edge[to] : undefined;
-					if (next && !neighbors.has(next)) {
-						neighbors.add(next);
-						queue.push(next);
-					}
-				}
-			}
-		}
+		const neighbors =
+			getBranch(
+				[hoveredId],
+				edges.map((e) => ({ from: e.source, to: e.target })),
+			) ?? new Set<string>();
 		return {
 			// group containers stay untouched, they are structure, not data
 			nodes: nodes.map((node) =>

@@ -26,6 +26,7 @@ import {
 	layoutGroupedGraph,
 	type NodeFocusRequest,
 } from "./components/FlowGraph";
+import { getBranch } from "./components/graphBranch";
 import { IconButton } from "./components/IconButton";
 import { useWindowSize } from "./components/UseWindowSize";
 import { vscodeClient } from "./webviewVsCodeApi";
@@ -597,43 +598,6 @@ function ProjectDetailsPanel({
 	);
 }
 
-/**
- * Selected tasks plus their transitive dependencies and dependents (but not
- * the whole connected component: a dependent's other dependencies stay out).
- */
-function getVisibleTaskNames(
-	selection: string[],
-	edges: TaskGraphEdge[],
-): Set<string> | undefined {
-	if (!selection.length) {
-		return undefined;
-	}
-	const visible = new Set(selection);
-	const walk = (
-		follow: (edge: TaskGraphEdge, current: string) => string | undefined,
-	) => {
-		const queue = [...selection];
-		const seen = new Set(selection);
-		while (queue.length > 0) {
-			const current = queue.shift();
-			if (!current) {
-				continue;
-			}
-			for (const edge of edges) {
-				const next = follow(edge, current);
-				if (next && !seen.has(next)) {
-					seen.add(next);
-					visible.add(next);
-					queue.push(next);
-				}
-			}
-		}
-	};
-	walk((edge, current) => (edge.from === current ? edge.to : undefined));
-	walk((edge, current) => (edge.to === current ? edge.from : undefined));
-	return visible;
-}
-
 const edgeStyleForKind = (edge: TaskGraphEdge): Partial<Edge> => {
 	const style: React.CSSProperties = {};
 	let label: string | undefined;
@@ -760,7 +724,7 @@ const TaskDepsGraph = () => {
 	const groupingEnabled = groupByProject && hasMultipleProjects;
 
 	const { nodes, edges, searchMatches } = useMemo(() => {
-		const visibleNames = getVisibleTaskNames(selectedOptions, graphEdges);
+		const visibleNames = getBranch(selectedOptions, graphEdges);
 		let visibleTasks = visibleNames
 			? tasks.filter((t) => visibleNames.has(t.name))
 			: tasks;
@@ -781,7 +745,7 @@ const TaskDepsGraph = () => {
 
 		const selectedSet = new Set(selectedTaskNames);
 		const branch =
-			getVisibleTaskNames(selectedTaskNames, visibleEdges) ?? new Set<string>();
+			getBranch(selectedTaskNames, visibleEdges) ?? new Set<string>();
 
 		const flowEdges: Edge[] = visibleEdges.map((edge) => ({
 			id: `${edge.kind}:${edge.from}->${edge.to}`,
