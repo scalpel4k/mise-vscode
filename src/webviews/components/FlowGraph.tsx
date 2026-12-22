@@ -411,8 +411,8 @@ const appendClassName = (current: string | undefined, extra: string) =>
 	current ? `${current} ${extra}` : extra;
 
 /**
- * Hovering a node spotlights it: the node, its direct neighbors and their
- * connecting edges get accent styling while the rest of the graph dims
+ * Hovering a node spotlights it: the node, its whole branch (transitive
+ * dependencies and dependents) and their connecting edges get accent styling while the rest of the graph dims
  * (independent from — and layered on top of — selection highlighting).
  */
 function useHoverHighlight(nodes: Node[], edges: Edge[]) {
@@ -423,12 +423,21 @@ function useHoverHighlight(nodes: Node[], edges: Edge[]) {
 			return { nodes, edges, setHoveredId };
 		}
 		const neighbors = new Set([hoveredId]);
-		for (const edge of edges) {
-			if (edge.source === hoveredId) {
-				neighbors.add(edge.target);
-			}
-			if (edge.target === hoveredId) {
-				neighbors.add(edge.source);
+		// walk transitive dependents (forward), then dependencies (backward)
+		for (const [from, to] of [
+			["source", "target"],
+			["target", "source"],
+		] as const) {
+			const queue = [hoveredId];
+			while (queue.length > 0) {
+				const current = queue.pop();
+				for (const edge of edges) {
+					const next = edge[from] === current ? edge[to] : undefined;
+					if (next && !neighbors.has(next)) {
+						neighbors.add(next);
+						queue.push(next);
+					}
+				}
 			}
 		}
 		return {
@@ -450,7 +459,7 @@ function useHoverHighlight(nodes: Node[], edges: Edge[]) {
 				...edge,
 				className: appendClassName(
 					edge.className,
-					edge.source === hoveredId || edge.target === hoveredId
+					neighbors.has(edge.source) && neighbors.has(edge.target)
 						? "edge-hover-highlighted"
 						: "edge-hover-dimmed",
 				),
